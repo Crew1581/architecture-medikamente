@@ -1,0 +1,36 @@
+@startuml
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_TOP_DOWN()
+
+Person(ops, "Операционные системы", "EMR, 1С, CRM, Лаборатория, мобильное приложение")
+Person(bi, "BI / Аналитики / Data Scientists", "Доступ к витринам и метаданным")
+
+System_Boundary(dwh, "Платформа данных «Медикаменте»") {
+  Container(etl, "ETL / Оркестратор", "Airflow / аналог", "Оркестрация batch-загрузки из источников")
+  Container(raw, "Raw / Staging Zone", "Хранилище (DWH/DFS)", "Сырые данные без прямого использования в аналитике")
+  Container(prof, "Data Profiler", "Сервис профилирования", "Типы, распределения, схемы, детект изменений")
+  Container(classif, "Classification Engine", "Сервис классификации", "Автоклассификация колонок C1–C4 (PII/PHI/служебные/некритичные)")
+  Container(policy, "Policy & Privacy Engine", "Сервис политик", "Правила шифрования, маскирования, деперсонализации, маршрутизация по зонам")
+  Container(meta, "Metadata Catalog", "Каталог метаданных", "Схемы, теги конфиденциальности, lineage, история классификаций")
+  Container(vault, "Sensitive Vault (C3/C4)", "Изолированная зашифрованная зона", "PHI/PII, доступ по RBAC/ABAC, аудит")
+  Container(deid, "De-Identified Zone", "Псевдонимизированная зона", "Без прямых идентификаторов, источник для аналитики/ML")
+  Container(analytics, "Analytics / Data Marts", "Витрины данных", "Агрегаты, преимущественно C1/C2, маскирование при необходимости")
+}
+
+Rel(ops, etl, "Пакетные выгрузки данных", "SFTP/API/DB dumps (TLS)")
+Rel(etl, raw, "Загружает сырые данные", "Batch load")
+Rel(raw, prof, "Читает наборы для профилирования", "Secure access")
+Rel(prof, classif, "Профили колонок/таблиц", "gRPC/HTTPS")
+Rel(classif, policy, "Запрос политик по классам", "gRPC/HTTPS")
+Rel(classif, meta, "Запись тегов и результатов", "HTTPS")
+Rel(policy, etl, "Правила маршрутизации и трансформаций (шифр/маск/деперс.)", "HTTPS")
+Rel(etl, vault, "Запись C3/C4 (шифрование at rest)", "Batch load")
+Rel(etl, deid, "Запись псевдонимизированных данных", "Batch load")
+Rel(etl, analytics, "Формирует витрины/агрегаты", "Batch load")
+Rel(meta, bi, "Метаданные, теги, lineage (RO)", "HTTPS")
+Rel(bi, analytics, "Аналитические запросы", "SQL/BI")
+
+SHOW_LEGEND()
+@enduml
+
